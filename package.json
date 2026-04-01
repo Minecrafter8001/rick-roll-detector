@@ -1,12 +1,8 @@
 {
   "name": "rick-roll-detector",
   "version": "1.0.0",
-  "description": "Serverless web application that detects Rick Astley's Never Gonna Give You Up",
-  "engines": {
-    "node": "18.x"
-  },
+  "description": "Serverless Rick Roll Detector — runs entirely on GitHub Pages",
   "scripts": {
-    "dev": "vercel dev",
-    "deploy": "vercel --prod"
+    "generate-hashes": "node scripts/generate-hashes.js"
   }
 }
