@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rick Roll Detector</title>
+  <style>
+    /* ── Reset & base ───────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0d0d0d;
+      --surface:    #1a1a1a;
+      --surface2:   #242424;
+      --border:     #333;
+      --accent:     #e63232;
+      --accent-dim: #a82020;
+      --gold:       #f5c518;
+      --text:       #f0f0f0;
+      --text-dim:   #888;
+      --radius:     12px;
+      --transition: 0.2s ease;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem 4rem;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+    .logo {
+      font-size: 3.5rem;
+      margin-bottom: 0.5rem;
+      animation: spin 6s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin {
+      0%   { transform: rotate(0deg); }
+      25%  { transform: rotate(10deg); }
+      75%  { transform: rotate(-10deg); }
+      100% { transform: rotate(0deg); }
+    }
+    header h1 {
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    header h1 span { color: var(--accent); }
+    header p {
+      color: var(--text-dim);
+      margin-top: 0.4rem;
+      font-size: 0.95rem;
+    }
+
+    /* ── Main card ──────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.75rem;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    /* ── Tabs ────────────────────────────────────────────────────────── */
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 0.6rem 1rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: var(--transition);
+    }
+    .tab-btn:hover { color: var(--text); border-color: #555; }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* ── Panels ──────────────────────────────────────────────────────── */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* Drop-zone */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 2.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: var(--transition);
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(230,50,50,0.05);
+    }
+    .drop-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .drop-zone .dz-icon  { font-size: 2.5rem; margin-bottom: 0.6rem; }
+    .drop-zone .dz-label { font-size: 0.95rem; color: var(--text-dim); }
+    .drop-zone .dz-label span { color: var(--accent); text-decoration: underline; }
+    .drop-zone .dz-hint  { font-size: 0.78rem; color: #555; margin-top: 0.4rem; }
+    .drop-zone .dz-file-name {
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+      color: var(--gold);
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    /* URL input */
+    .url-input-wrap { display: flex; flex-direction: column; gap: 0.5rem; }
+    .url-input-wrap input[type="url"] {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.95rem;
+      transition: var(--transition);
+      outline: none;
+    }
+    .url-input-wrap input[type="url"]:focus { border-color: var(--accent); }
+    .url-hint { font-size: 0.78rem; color: var(--text-dim); }
+
+    /* Analyze button */
+    .btn-analyze {
+      display: block;
+      width: 100%;
+      margin-top: 1.5rem;
+      padding: 0.85rem;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.02em;
+      transition: var(--transition);
+    }
+    .btn-analyze:hover:not(:disabled) { background: var(--accent-dim); }
+    .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Progress ────────────────────────────────────────────────────── */
+    #progress-section {
+      margin-top: 1.5rem;
+      width: 100%;
+      max-width: 560px;
+      display: none;
+    }
+    .progress-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      height: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--gold));
+      border-radius: 999px;
+      transition: width 0.3s ease;
+      width: 0%;
+    }
+    .progress-label {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      margin-top: 0.5rem;
+    }
+
+    /* ── Results ─────────────────────────────────────────────────────── */
+    #results-section {
+      margin-top: 1.5rem;
+      width: 100%;
+      max-width: 560px;
+      display: none;
+    }
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.75rem;
+      animation: fadeSlide 0.4s ease;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .result-card.rick    { border-color: var(--accent); }
+    .result-card.not-rick { border-color: #2a7a2a; }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .result-emoji { font-size: 3rem; line-height: 1; }
+    .result-title { font-size: 1.35rem; font-weight: 800; }
+    .result-title.rick    { color: var(--accent); }
+    .result-title.not-rick { color: #4caf50; }
+
+    /* Confidence bar */
+    .conf-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      margin-bottom: 0.35rem;
+    }
+    .conf-label strong { color: var(--text); }
+    .conf-bar {
+      background: var(--surface2);
+      border-radius: 999px;
+      height: 12px;
+      overflow: hidden;
+      margin-bottom: 1.25rem;
+    }
+    .conf-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .conf-fill.rick    { background: linear-gradient(90deg, var(--accent-dim), var(--accent)); }
+    .conf-fill.not-rick { background: linear-gradient(90deg, #2a7a2a, #4caf50); }
+
+    /* Explanation */
+    .result-explanation {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      line-height: 1.6;
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      margin-bottom: 1rem;
+    }
+
+    /* Stats */
+    .result-stats {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.78rem;
+      color: #555;
+    }
+    .stat { display: flex; flex-direction: column; gap: 2px; }
+    .stat strong { color: var(--text-dim); font-size: 0.85rem; }
+
+    /* Error card */
+    .error-card {
+      background: var(--surface);
+      border: 1px solid #7a2a2a;
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      color: #ff6b6b;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      animation: fadeSlide 0.3s ease;
+    }
+    .error-icon { font-size: 1.4rem; flex-shrink: 0; }
+
+    /* ── Notice banner ───────────────────────────────────────────────── */
+    .notice {
+      width: 100%;
+      max-width: 560px;
+      background: #1a1600;
+      border: 1px solid #4a3c00;
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      font-size: 0.8rem;
+      color: #b8a030;
+      margin-top: 1.25rem;
+      line-height: 1.5;
+    }
+    .notice strong { color: var(--gold); }
+
+    /* ── Footer ──────────────────────────────────────────────────────── */
+    footer {
+      margin-top: 3rem;
+      font-size: 0.75rem;
+      color: #444;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎵</div>
+  <h1>Rick Roll <span>Detector</span></h1>
+  <p>Upload or link a video to find out if you're being Rick Roll'd</p>
+</header>
+
+<!-- Input card -->
+<div class="card">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="file">📁 Upload File</button>
+    <button class="tab-btn"        data-tab="url" >🔗 Video URL</button>
+  </div>
+
+  <!-- File upload panel -->
+  <div id="panel-file" class="panel active">
+    <div class="drop-zone" id="drop-zone">
+      <input type="file" id="file-input" accept="video/*" />
+      <div class="dz-icon">🎬</div>
+      <div class="dz-label">Drop a video here or <span>browse</span></div>
+      <div class="dz-hint">MP4, WebM, MOV, AVI · max ~500 MB</div>
+      <div class="dz-file-name" id="file-name"></div>
+    </div>
+  </div>
+
+  <!-- URL panel -->
+  <div id="panel-url" class="panel">
+    <div class="url-input-wrap">
+      <input type="url" id="url-input" placeholder="https://example.com/video.mp4"
+             autocomplete="off" spellcheck="false" />
+      <span class="url-hint">
+        Enter a direct video file URL (MP4, WebM, etc.).
+        YouTube links are detected via URL signature without needing a direct stream.
+      </span>
+    </div>
+  </div>
+
+  <button class="btn-analyze" id="analyze-btn">🔍 Analyze Video</button>
+</div>
+
+<!-- Progress -->
+<div id="progress-section">
+  <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+  <div class="progress-label" id="progress-label">Preparing…</div>
+</div>
+
+<!-- Results -->
+<div id="results-section"></div>
+
+<!-- Notice about reference dataset -->
+<div class="notice" id="dataset-notice">
+  <strong>ℹ️ Demo mode:</strong> The visual frame-matching engine uses placeholder
+  reference hashes. For production accuracy, regenerate <code>api/reference-hashes.js</code>
+  with hashes extracted from the actual video (see README). URL-based detection
+  (e.g. YouTube links with video ID <code>dQw4w9WgXcQ</code>) works immediately.
+</div>
+
+<footer>Rick Roll Detector · Serverless POC · Not affiliated with Rick Astley</footer>
+
+<!-- Hidden video element for frame extraction -->
+<video id="hidden-video" style="display:none" playsinline muted></video>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════════
+   Utility helpers
+═══════════════════════════════════════════════════════════════════════ */
+
+function getVideoErrorMessage(mediaError) {
+  switch (mediaError.code) {
+    case MediaError.MEDIA_ERR_ABORTED:    return 'Video loading was aborted.';
+    case MediaError.MEDIA_ERR_NETWORK:    return 'A network error prevented the video from loading.';
+    case MediaError.MEDIA_ERR_DECODE:     return 'The video could not be decoded (unsupported format or corrupt file).';
+    case MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED:
+      return 'The video format or URL is not supported by this browser.';
+    default: return 'An unknown error occurred while loading the video.';
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   dHash (difference hash) — 64-bit binary string
+   Algorithm: resize to 9×8 greyscale → compare adjacent horizontal pixels
+═══════════════════════════════════════════════════════════════════════ */
+
+function computeDHash(imageData, srcW, srcH) {
+  const W = 9, H = 8;
+  const gray = new Float32Array(W * H);
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const sx = Math.round(x * (srcW - 1) / (W - 1));
+      const sy = Math.round(y * (srcH - 1) / (H - 1));
+      const i  = (sy * srcW + sx) * 4;
+      gray[y * W + x] =
+        0.299 * imageData.data[i] +
+        0.587 * imageData.data[i + 1] +
+        0.114 * imageData.data[i + 2];
+    }
+  }
+
+  let hash = '';
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W - 1; x++) {
+      hash += gray[y * W + x] > gray[y * W + x + 1] ? '1' : '0';
+    }
+  }
+  return hash; // 64 chars
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Frame extractor
+═══════════════════════════════════════════════════════════════════════ */
+
+const CANVAS_SIZE          = 64;    // px — internal resolution for hashing
+const SAMPLE_INTERVAL      = 2;     // seconds between sampled frames
+const MAX_FRAMES           = 40;
+const LOAD_TIMEOUT_MS      = 30_000; // ms to wait for video metadata
+const SEEK_TIMEOUT_MS      = 6_000;  // ms to wait per seek operation
+
+const offCanvas = document.createElement('canvas');
+offCanvas.width = offCanvas.height = CANVAS_SIZE;
+const offCtx = offCanvas.getContext('2d');
+
+const hiddenVideo = document.getElementById('hidden-video');
+
+function loadVideoSrc(src) {
+  return new Promise((resolve, reject) => {
+    hiddenVideo.src = src;
+    hiddenVideo.load();
+
+    const timeout = setTimeout(() => {
+      reject(new Error('Video loading timed out after 30 s. ' +
+        'The file may be too large or the URL inaccessible.'));
+    }, LOAD_TIMEOUT_MS);
+
+    hiddenVideo.addEventListener('loadedmetadata', () => {
+      clearTimeout(timeout);
+      resolve();
+    }, { once: true });
+
+    hiddenVideo.addEventListener('error', () => {
+      clearTimeout(timeout);
+      reject(new Error(
+        hiddenVideo.error ? getVideoErrorMessage(hiddenVideo.error) : 'Failed to load video.'
+      ));
+    }, { once: true });
+  });
+}
+
+function seekTo(t) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() =>
+      reject(new Error(`Seek to ${t.toFixed(1)}s timed out.`)), SEEK_TIMEOUT_MS);
+    hiddenVideo.addEventListener('seeked', () => {
+      clearTimeout(timeout);
+      resolve();
+    }, { once: true });
+    hiddenVideo.currentTime = t;
+  });
+}
+
+async function extractFrameHashes(onProgress) {
+  const duration = hiddenVideo.duration;
+  if (!duration || !isFinite(duration)) {
+    throw new Error('Could not determine video duration. The format may be unsupported.');
+  }
+
+  const timestamps = [];
+  for (let t = 0; t < duration && timestamps.length < MAX_FRAMES; t += SAMPLE_INTERVAL) {
+    timestamps.push(t);
+  }
+
+  const hashes = [];
+  for (let i = 0; i < timestamps.length; i++) {
+    await seekTo(timestamps[i]);
+    offCtx.drawImage(hiddenVideo, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
+    const imgData = offCtx.getImageData(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+    hashes.push(computeDHash(imgData, CANVAS_SIZE, CANVAS_SIZE));
+
+    onProgress(
+      (i + 1) / timestamps.length,
+      `Analyzing frame ${i + 1} of ${timestamps.length}…`
+    );
+  }
+
+  return {
+    hashes,
+    metadata: {
+      duration:       Math.round(duration),
+      frameCount:     hashes.length,
+      sampleInterval: SAMPLE_INTERVAL,
+    },
+  };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   API calls
+═══════════════════════════════════════════════════════════════════════ */
+
+async function callAnalyzeApi(hashes, metadata, urlSource) {
+  const res = await fetch('/api/analyze', {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify({ hashes, metadata, urlSource: urlSource || null }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `API error: HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+async function callFetchVideoApi(url) {
+  const res = await fetch(`/api/fetch-video?url=${encodeURIComponent(url)}`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `Validation error: HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   UI helpers
+═══════════════════════════════════════════════════════════════════════ */
+
+const progressSection = document.getElementById('progress-section');
+const progressFill    = document.getElementById('progress-fill');
+const progressLabel   = document.getElementById('progress-label');
+const resultsSection  = document.getElementById('results-section');
+const analyzeBtn      = document.getElementById('analyze-btn');
+
+function setProgress(ratio, label) {
+  progressFill.style.width = `${Math.round(ratio * 100)}%`;
+  progressLabel.textContent = label;
+}
+
+function showProgress(label) {
+  progressSection.style.display = 'block';
+  resultsSection.style.display  = 'none';
+  setProgress(0, label);
+}
+
+function hideProgress() {
+  progressSection.style.display = 'none';
+}
+
+function showResults(html) {
+  resultsSection.innerHTML    = html;
+  resultsSection.style.display = 'block';
+}
+
+function renderResultCard(data) {
+  const isRick   = data.isRickRoll;
+  const pct      = Math.round(data.confidence * 100);
+  const cls      = isRick ? 'rick' : 'not-rick';
+  const emoji    = isRick ? '🎵' : '✅';
+  const title    = isRick ? '🚨 RICK ROLL DETECTED' : 'NOT a Rick Roll';
+  const urlBadge = data.urlMatch
+    ? '<span style="font-size:.75rem;background:#e63232;color:#fff;padding:2px 8px;border-radius:999px;margin-left:.5rem">URL match</span>'
+    : '';
+
+  return `
+    <div class="result-card ${cls}">
+      <div class="result-header">
+        <div class="result-emoji">${emoji}</div>
+        <div>
+          <div class="result-title ${cls}">${title}${urlBadge}</div>
+          <div style="font-size:.8rem;color:var(--text-dim);margin-top:3px">
+            Confidence: <strong style="color:var(--text)">${pct}%</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="conf-label">
+        <span>Confidence</span>
+        <strong>${pct}%</strong>
+      </div>
+      <div class="conf-bar">
+        <div class="conf-fill ${cls}" id="conf-fill-anim" style="width:0%"></div>
+      </div>
+
+      <div class="result-explanation">${escapeHtml(data.explanation)}</div>
+
+      <div class="result-stats">
+        <div class="stat"><strong>${data.framesAnalyzed}</strong> frames sampled</div>
+        <div class="stat"><strong>${Math.round(data.matchRatio * 100)}%</strong> match ratio</div>
+        ${data.urlMatch ? '<div class="stat"><strong>✓</strong> URL signature</div>' : ''}
+      </div>
+    </div>`;
+}
+
+function renderError(msg) {
+  return `
+    <div class="error-card">
+      <span class="error-icon">⚠️</span>
+      <div><strong>Detection failed</strong><br>${escapeHtml(msg)}</div>
+    </div>`;
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Core analysis pipeline
+═══════════════════════════════════════════════════════════════════════ */
+
+async function runAnalysis() {
+  const activeTab  = document.querySelector('.tab-btn.active').dataset.tab;
+  const fileInput  = document.getElementById('file-input');
+  const urlInput   = document.getElementById('url-input');
+
+  let videoSrc  = null;
+  let urlSource = null;
+  let blobUrl   = null;
+
+  // ── Validate inputs ──────────────────────────────────────────────
+  if (activeTab === 'file') {
+    if (!fileInput.files || !fileInput.files[0]) {
+      showResults(renderError('Please select a video file first.'));
+      return;
+    }
+    blobUrl   = URL.createObjectURL(fileInput.files[0]);
+    videoSrc  = blobUrl;
+  } else {
+    const raw = urlInput.value.trim();
+    if (!raw) {
+      showResults(renderError('Please enter a video URL.'));
+      return;
+    }
+    urlSource = raw;
+    videoSrc  = raw;
+  }
+
+  analyzeBtn.disabled = true;
+
+  try {
+    // ── Step 1: (URL mode) validate via API ──────────────────────────
+    if (urlSource) {
+      showProgress('Validating URL…');
+      setProgress(0.05, 'Validating URL…');
+
+      let urlInfo;
+      try {
+        urlInfo = await callFetchVideoApi(urlSource);
+      } catch {
+        // Non-fatal: server-side check failed (e.g. CORS, network), proceed with
+        // client-side loading anyway but still pass urlSource for signature match.
+        urlInfo = { ok: true, urlMatch: false };
+      }
+
+      // If URL signature alone is conclusive, skip frame extraction
+      if (urlInfo.urlMatch) {
+        setProgress(1, 'URL signature matched — sending to analyzer…');
+        // Still extract a couple of frames if possible, but don't block on failure
+        let hashes = [];
+        let metadata = { duration: 0, frameCount: 0, sampleInterval: SAMPLE_INTERVAL };
+        try {
+          hiddenVideo.crossOrigin = 'anonymous';
+          await loadVideoSrc(videoSrc);
+          const extracted = await extractFrameHashes((r, l) => setProgress(0.1 + r * 0.7, l));
+          hashes   = extracted.hashes;
+          metadata = extracted.metadata;
+        } catch {
+          // Frame extraction failed; URL match is sufficient
+        }
+
+        const result = await callAnalyzeApi(hashes, metadata, urlSource);
+        hideProgress();
+        showResults(renderResultCard(result));
+        // Animate confidence bar
+        requestAnimationFrame(() => {
+          const fill = document.getElementById('conf-fill-anim');
+          if (fill) fill.style.width = `${Math.round(result.confidence * 100)}%`;
+        });
+        return;
+      }
+
+      if (!urlInfo.ok) {
+        hideProgress();
+        showResults(renderError(urlInfo.error || 'The URL is not accessible or not a video file.'));
+        return;
+      }
+    }
+
+    // ── Step 2: Load video ───────────────────────────────────────────
+    showProgress('Loading video…');
+    setProgress(0.08, 'Loading video…');
+
+    hiddenVideo.crossOrigin = urlSource ? 'anonymous' : '';
+    await loadVideoSrc(videoSrc);
+
+    // ── Step 3: Extract frames ───────────────────────────────────────
+    setProgress(0.12, 'Extracting frames…');
+    const { hashes, metadata } = await extractFrameHashes((ratio, label) => {
+      setProgress(0.12 + ratio * 0.72, label);
+    });
+
+    // ── Step 4: Send to API ──────────────────────────────────────────
+    setProgress(0.88, 'Running detection…');
+    const result = await callAnalyzeApi(hashes, metadata, urlSource);
+
+    setProgress(1.0, 'Done!');
+    hideProgress();
+    showResults(renderResultCard(result));
+
+    // Animate confidence bar
+    requestAnimationFrame(() => {
+      const fill = document.getElementById('conf-fill-anim');
+      if (fill) fill.style.width = `${Math.round(result.confidence * 100)}%`;
+    });
+
+  } catch (err) {
+    hideProgress();
+    showResults(renderError(err.message || 'An unexpected error occurred.'));
+  } finally {
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    analyzeBtn.disabled = false;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   UI wiring
+═══════════════════════════════════════════════════════════════════════ */
+
+// Tabs
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`panel-${btn.dataset.tab}`).classList.add('active');
+    resultsSection.style.display = 'none';
+    progressSection.style.display = 'none';
+  });
+});
+
+// File input label
+document.getElementById('file-input').addEventListener('change', (e) => {
+  const name = e.target.files[0]?.name || '';
+  document.getElementById('file-name').textContent = name ? `📄 ${name}` : '';
+});
+
+// Drag-and-drop
+const dropZone = document.getElementById('drop-zone');
+['dragenter', 'dragover'].forEach((ev) => {
+  dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+});
+['dragleave', 'drop'].forEach((ev) => {
+  dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.remove('drag-over'); });
+});
+dropZone.addEventListener('drop', (e) => {
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('video/')) {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    document.getElementById('file-input').files = dt.files;
+    document.getElementById('file-name').textContent = `📄 ${file.name}`;
+  }
+});
+
+// Enter key on URL input
+document.getElementById('url-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') runAnalysis();
+});
+
+// Analyze button
+document.getElementById('analyze-btn').addEventListener('click', runAnalysis);
+</script>
+
+</body>
+</html>
